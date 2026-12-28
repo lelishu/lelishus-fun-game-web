@@ -1,0 +1,25 @@
+{
+  "v": 1,
+  "files": {
+    "client.wasm": {
+      "ver": "15f03e79f271",
+      "size": 4797937
+    },
+    "client.js": {
+      "ver": "69ac3e81e4db",
+      "size": 155786
+    },
+    "assets.akp": {
+      "ver": "9eb47b3002b8",
+      "size": 4774424
+    },
+    "fonts.akp": {
+      "ver": "a177ef20268c",
+      "size": 3766333
+    },
+    "rooms.akp": {
+      "ver": "fa6dbdf27456",
+      "size": 19575179
+    }
+  }
+}
