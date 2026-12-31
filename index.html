@@ -1,0 +1,620 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0a0d14">
+<link rel="icon" href="data:,">
+<title>lelishu's fun game</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    overflow: hidden; background: #0a0d14;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    touch-action: none; overscroll-behavior: none;
+    user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  }
+  #canvas {
+    position: fixed; inset: 0; width: 100vw; height: 100vh; height: 100dvh;
+    display: block; outline: none; background: #0a0d14; touch-action: none;
+  }
+  #loader {
+    position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 14px;
+    background: radial-gradient(circle at 50% 42%, #182032 0%, #0a0d14 70%);
+    color: #eef1f7; z-index: 10; transition: opacity .35s ease;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  #loader.hide { opacity: 0; pointer-events: none; }
+  #loader .title { font-size: 22px; font-weight: 700; letter-spacing: .2px; }
+  #loader .status { font-size: 13px; color: #9aa6be; }
+  #loader .bar {
+    width: min(320px, 78vw); height: 6px; border-radius: 99px;
+    background: rgba(255,255,255,.10); overflow: hidden;
+  }
+  #loader .fill {
+    width: 0%; height: 100%; border-radius: 99px;
+    background: linear-gradient(90deg, #4f8cff, #7bb0ff);
+    transition: width .12s linear;
+  }
+  #errbox {
+    display: none; max-width: min(460px, 86vw); padding: 12px 16px;
+    border-radius: 10px; background: rgba(220,53,69,.18);
+    border: 1px solid rgba(255,100,115,.4); color: #ffd7dc;
+    font-size: 13px; line-height: 1.4; text-align: center;
+  }
+  #web-inputs { position: fixed; inset: 0; pointer-events: none; z-index: 4; }
+  .nat-inp {
+    position: fixed; pointer-events: auto;
+    background: transparent; color: transparent; caret-color: #f0f2f6;
+    border: 0; outline: none; padding: 0 8px; margin: 0;
+    font-size: 16px; line-height: 1; z-index: 4;
+    -webkit-appearance: none; appearance: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #ime {
+    position: fixed; left: 0; top: 0; width: 2px; height: 2px;
+    opacity: 0.01; border: 0; padding: 0; margin: 0;
+    background: transparent; color: transparent; caret-color: transparent;
+    font-size: 16px; outline: none; pointer-events: none; z-index: 2;
+  }
+  #fs-btn {
+    position: fixed; right: calc(10px + env(safe-area-inset-right));
+    bottom: calc(10px + env(safe-area-inset-bottom));
+    z-index: 5; display: none; border: 0; border-radius: 8px;
+    background: rgba(20,24,34,.55); color: #eef1f7;
+    padding: 7px 10px; font-size: 12px; backdrop-filter: blur(6px);
+  }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+<div id="web-inputs"></div>
+<input id="ime" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="done">
+<button id="fs-btn" type="button">Fullscreen</button>
+<div id="loader">
+  <div class="title">lelishu's fun game</div>
+  <div class="bar"><div class="fill" id="fill"></div></div>
+  <div class="status" id="status">Loading engine...</div>
+  <div id="errbox"></div>
+</div>
+<script>
+(() => {
+  const canvas = document.getElementById("canvas");
+  const loader = document.getElementById("loader");
+  const fill = document.getElementById("fill");
+  const statusEl = document.getElementById("status");
+  const errEl = document.getElementById("errbox");
+  const fsBtn = document.getElementById("fs-btn");
+  const ime = document.getElementById("ime");
+
+  const isTouch = matchMedia("(pointer: coarse)").matches || ("ontouchstart" in window);
+  if (isTouch && document.documentElement.requestFullscreen) {
+    fsBtn.style.display = "block";
+    fsBtn.addEventListener("click", () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
+    });
+  }
+
+  function showErr(msg) {
+    statusEl.textContent = "Failed to start";
+    errEl.style.display = "block";
+    errEl.textContent = msg;
+  }
+
+  function setProgress(pct, label) {
+    fill.style.width = Math.max(0, Math.min(100, pct)) + "%";
+    if (label) statusEl.textContent = label;
+  }
+
+  // Test WebGL 2 before downloading assets (match antialias: !isTouch so mobile isn't locked to MSAA)
+  const testGl = canvas.getContext("webgl2", { antialias: !isTouch, alpha: false, depth: true, stencil: true, powerPreference: "high-performance" });
+  if (!testGl) {
+    showErr("WebGL 2 is required. Update your browser or enable hardware acceleration.");
+    return;
+  }
+  window.__preGl = testGl;
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    showErr("Graphics context lost (device memory limit). Please reload the page.");
+  }, false);
+  canvas.addEventListener("webglcontextrestored", () => {
+    errEl.style.display = "none";
+  }, false);
+
+  const VERS = {
+    wasm: "f83b47222e83",
+    assets: "9eb47b3002b8",
+    fonts: "a177ef20268c",
+    rooms: "fa6dbdf27456",
+    js: "f8eed55c6322",
+  };
+  const hasVer = (v) => Boolean(v && !v.startsWith("__"));
+  const verUrl = (name, v) => (hasVer(v) ? `${name}?v=${encodeURIComponent(v)}` : name);
+
+  // IndexedDB binary cache works on HTTPS, localhost, AND plain http://LAN_IP:port/ phone testing.
+  const DB_NAME = "lfg-asset-cache";
+  const DB_STORE = "files";
+  let dbPromise = null;
+  function openCacheDb() {
+    if (dbPromise) return dbPromise;
+    dbPromise = new Promise((resolve) => {
+      try {
+        if (!window.indexedDB) { resolve(null); return; }
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+        req.onblocked = () => resolve(null);
+      } catch (_) { resolve(null); }
+    });
+    return dbPromise;
+  }
+
+  async function idbGet(name) {
+    const db = await openCacheDb();
+    if (!db) return null;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(DB_STORE, "readonly");
+        const req = tx.objectStore(DB_STORE).get(name);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (_) { resolve(null); }
+    });
+  }
+
+  async function idbPut(name, ver, bytes) {
+    const db = await openCacheDb();
+    if (!db) return;
+    try {
+      const copy = bytes.slice().buffer;
+      const tx = db.transaction(DB_STORE, "readwrite");
+      tx.objectStore(DB_STORE).put({ ver, bytes: copy }, name);
+    } catch (_) {}
+  }
+
+  async function fetchWithProgress(url, forceCache, onPct) {
+    const res = await fetch(url, { cache: forceCache ? "force-cache" : "no-cache" });
+    if (!res.ok) throw new Error(url + " HTTP " + res.status);
+    const total = +(res.headers.get("Content-Length") || 0);
+    if (!res.body || !total) {
+      const ab = await res.arrayBuffer();
+      onPct(1);
+      return new Uint8Array(ab);
+    }
+    const reader = res.body.getReader();
+    const chunks = [];
+    let got = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      chunks.push(value);
+      got += value.length;
+      onPct(Math.min(1, got / total));
+    }
+    const out = new Uint8Array(got);
+    let off = 0;
+    for (const c of chunks) { out.set(c, off); off += c.length; }
+    return out;
+  }
+
+  async function fetchCachedBinary(name, ver, onPct, dlLabel, hitLabel) {
+    const versioned = hasVer(ver);
+    if (versioned) {
+      const rec = await idbGet(name);
+      if (rec && rec.ver === ver && rec.bytes) {
+        console.log(`[cache] HIT ${name} (${ver}, ${(rec.bytes.byteLength / 1048576).toFixed(2)} MiB)`);
+        onPct(1, hitLabel);
+        return new Uint8Array(rec.bytes);
+      }
+    }
+    console.log(`[cache] NET ${name} (${versioned ? ver : "unversioned"})`);
+    const bytes = await fetchWithProgress(verUrl(name, ver), versioned, (p) => onPct(p, dlLabel));
+    if (versioned) idbPut(name, ver, bytes);
+    return bytes;
+  }
+
+  let idbfsSyncing = false;
+  let idbfsDirty = false;
+  function flushIdbfs() {
+    if (typeof FS === "undefined" || !FS.syncfs) return;
+    if (idbfsSyncing) { idbfsDirty = true; return; }
+    idbfsSyncing = true;
+    idbfsDirty = false;
+    FS.syncfs(false, (err) => {
+      idbfsSyncing = false;
+      if (err) console.warn("idbfs save:", err);
+      if (idbfsDirty) flushIdbfs();
+    });
+  }
+
+  let sharedCv = null;
+  let sharedCx = null;
+  async function decodeOneImage(bytes, grayOnly) {
+    const blob = new Blob([bytes]);
+    let bmp = null;
+    try {
+      bmp = await createImageBitmap(blob, { premultiplyAlpha: "none", colorSpaceConversion: "none" });
+    } catch (_) {
+      bmp = await createImageBitmap(blob);
+    }
+    try {
+      let w = bmp.width | 0;
+      let h = bmp.height | 0;
+      if (w <= 0 || h <= 0) return null;
+      const maxDim = 4096;
+      if (w > maxDim || h > maxDim) {
+        const sc = Math.min(maxDim / w, maxDim / h);
+        w = Math.max(1, Math.round(w * sc));
+        h = Math.max(1, Math.round(h * sc));
+      }
+      if (!sharedCv) {
+        sharedCv = document.createElement("canvas");
+        sharedCx = sharedCv.getContext("2d", { willReadFrequently: true });
+      }
+      if (sharedCv.width !== w) sharedCv.width = w;
+      if (sharedCv.height !== h) sharedCv.height = h;
+      sharedCx.clearRect(0, 0, w, h);
+      sharedCx.drawImage(bmp, 0, 0, w, h);
+      const id = sharedCx.getImageData(0, 0, w, h);
+      const src = id.data;
+      if (grayOnly) {
+        const out = new Uint8Array(w * h);
+        for (let i = 0, j = 0; i < out.length; i++, j += 4) out[i] = src[j];
+        return { w, h, gray: 1, pixels: out };
+      }
+      return { w, h, gray: 0, pixels: new Uint8Array(src.buffer, src.byteOffset, src.byteLength) };
+    } finally {
+      if (bmp && bmp.close) bmp.close();
+    }
+  }
+
+  async function decodeAvatarImages(jobId, items) {
+    try {
+      const results = await Promise.all(items.map(async (it) => {
+        try {
+          const img = await decodeOneImage(it.bytes, false);
+          return img ? { lo: it.lo, hi: it.hi, img } : null;
+        } catch (e) {
+          console.warn("[avatar] image decode failed:", e);
+          return null;
+        }
+      }));
+      if (window.Module && Module._web_on_avatar_img && Module._malloc && Module._free) {
+        for (const r of results) {
+          if (!r) continue;
+          const n = r.img.pixels.length;
+          const ptr = Module._malloc(n);
+          if (!ptr) continue;
+          try {
+            Module.HEAPU8.set(r.img.pixels, ptr);
+            Module._web_on_avatar_img(jobId, r.lo, r.hi, r.img.w, r.img.h, ptr, n);
+          } finally {
+            Module._free(ptr);
+          }
+        }
+      }
+    } finally {
+      if (window.Module && Module._web_on_avatar_job_done) {
+        Module._web_on_avatar_job_done(jobId);
+      }
+    }
+  }
+
+  async function decodeAktBlobs(items) {
+    const t0 = performance.now();
+    let okCount = 0;
+    try {
+      const batch = 12;
+      for (let i = 0; i < items.length; i += batch) {
+        const slice = items.slice(i, i + batch);
+        const results = await Promise.all(slice.map(async (it) => {
+          try {
+            const img = await decodeOneImage(it.bytes, it.gray);
+            return img ? { lo: it.lo, hi: it.hi, img } : null;
+          } catch (e) {
+            console.warn("[akt] decode failed:", e);
+            return null;
+          }
+        }));
+        if (window.Module && Module._web_on_akt_img && Module._malloc && Module._free) {
+          for (const r of results) {
+            if (!r) continue;
+            const n = r.img.pixels.length;
+            const ptr = Module._malloc(n);
+            if (!ptr) continue;
+            try {
+              Module.HEAPU8.set(r.img.pixels, ptr);
+              Module._web_on_akt_img(r.lo, r.hi, r.img.w, r.img.h, ptr, n, r.img.gray);
+              okCount++;
+            } finally {
+              Module._free(ptr);
+            }
+          }
+        }
+        const done = Math.min(items.length, i + batch);
+        setProgress(95 + (done / Math.max(1, items.length)) * 5, `Decoding textures (${done}/${items.length})...`);
+      }
+      console.log(`[akt] decoded ${okCount}/${items.length} blobs in ${(performance.now() - t0).toFixed(0)} ms`);
+    } finally {
+      if (window.Module && Module._web_on_akt_done) {
+        Module._web_on_akt_done();
+      }
+    }
+  }
+
+  const IME_SENTINEL = "\u200B";
+  let imePrev = "";
+  let imeComposing = false;
+  const imeToChars = (s) => Array.from((s || "").replace(/\u200B/g, ""));
+  const imeEmitBack = (n) => {
+    if (!window.Module || !Module._web_on_key) return;
+    for (let i = 0; i < n; i++) {
+      Module._web_on_key(259, 1);
+      Module._web_on_key(259, 0);
+    }
+  };
+  const imeEmitChars = (chars, start) => {
+    if (!window.Module || !Module._web_on_text) return;
+    for (let i = start; i < chars.length; i++) {
+      const cp = chars[i].codePointAt(0);
+      if (cp >= 32) Module._web_on_text(cp);
+    }
+  };
+  const imeReset = () => {
+    imePrev = "";
+    ime.value = IME_SENTINEL;
+    try { ime.setSelectionRange(1, 1); } catch (_) {}
+  };
+  const imeSyncDiff = (ev) => {
+    const raw = ime.value;
+    const cur = imeToChars(raw);
+    const prev = imeToChars(imePrev);
+    if (raw === "" && prev.length === 0) {
+      imeComposing = false;
+      imeEmitBack(1);
+      imeReset();
+      return;
+    }
+    if (!imeComposing && raw === IME_SENTINEL && prev.length === 0 && ev && ev.inputType === "deleteContentBackward") {
+      imeEmitBack(1);
+      imeReset();
+      return;
+    }
+    let p = 0;
+    while (p < prev.length && p < cur.length && prev[p] === cur[p]) p++;
+    if (prev.length > p) imeEmitBack(prev.length - p);
+    if (cur.length > p) imeEmitChars(cur, p);
+    if (imeComposing) imePrev = cur.join("");
+    else imeReset();
+  };
+
+  const webInputs = document.getElementById("web-inputs");
+  const natInputs = new Map();
+  function syncInputs(list) {
+    if (!webInputs) return;
+    const seen = new Set();
+    for (const it of list || []) {
+      seen.add(it.id);
+      let el = natInputs.get(it.id);
+      if (!el) {
+        el = document.createElement("input");
+        el.className = "nat-inp";
+        el.autocomplete = "off";
+        el.autocapitalize = "off";
+        el.spellcheck = false;
+        el.setAttribute("autocorrect", "off");
+        el.setAttribute("enterkeyhint", it.id === "in_chat" ? "send" : "done");
+        el.addEventListener("focus", () => {
+          if (window.Module && Module.ccall) Module.ccall("web_on_input_focus", null, ["string", "number"], [it.id, 1]);
+        });
+        el.addEventListener("blur", () => {
+          if (window.Module && Module.ccall) Module.ccall("web_on_input_focus", null, ["string", "number"], [it.id, 0]);
+          try { window.scrollTo(0, 0); } catch (_) {}
+        });
+        el.addEventListener("input", () => {
+          if (window.Module && Module.ccall) Module.ccall("web_on_input_val", null, ["string", "string"], [it.id, el.value]);
+        });
+        el.addEventListener("keydown", (e) => {
+          e.stopPropagation();
+          if (e.key === "Enter") {
+            e.preventDefault();
+            if (window.Module && Module.ccall) {
+              Module.ccall("web_on_input_val", null, ["string", "string"], [it.id, el.value]);
+              Module.ccall("web_on_input_enter", null, ["string"], [it.id]);
+            }
+            el.blur();
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            el.blur();
+          }
+        });
+        webInputs.appendChild(el);
+        natInputs.set(it.id, el);
+      }
+      if (el.type !== it.t) el.type = it.t;
+      if (it.m > 0) el.maxLength = it.m; else el.removeAttribute("maxlength");
+      el.style.display = "block";
+      el.style.left = it.x + "px";
+      el.style.top = it.y + "px";
+      el.style.width = it.w + "px";
+      el.style.height = it.h + "px";
+      if (document.activeElement !== el || it.v === "") {
+        if (el.value !== it.v) el.value = it.v;
+      }
+    }
+    for (const [id, el] of natInputs.entries()) {
+      if (!seen.has(id)) {
+        if (document.activeElement === el) el.blur();
+        el.style.display = "none";
+      }
+    }
+  }
+
+  window.__webClient = {
+    isTouch,
+    flushIdbfs,
+    decodeAvatarImages,
+    decodeAktBlobs,
+    syncInputs,
+    showIme() {},
+    hideLoader() {
+      setProgress(100, "Ready");
+      loader.classList.add("hide");
+      setTimeout(() => loader.remove(), 400);
+    },
+    defaultHost() {
+      const q = new URLSearchParams(location.search).get("server");
+      if (q) return q;
+      if (location.hostname && location.hostname.endsWith(".onrender.com")) {
+        const scheme = location.protocol === "https:" ? "wss://" : "ws://";
+        return scheme + location.host + "/ws";
+      }
+      if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+        return "";
+      }
+      return "wss://himeros-relay-23w2.onrender.com/ws";
+    },
+    assetsData: null,
+    roomsData: null,
+  };
+
+  ime.addEventListener("compositionstart", () => { imeComposing = true; });
+  ime.addEventListener("compositionend", () => { imeComposing = false; imeSyncDiff(null); });
+  ime.addEventListener("input", (e) => { imeSyncDiff(e); });
+  ime.addEventListener("keydown", (e) => {
+    e.stopPropagation();
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (window.Module && Module._web_on_key) { Module._web_on_key(257, 1); Module._web_on_key(257, 0); }
+      ime.blur();
+      return;
+    }
+    if (e.key === "Escape") {
+      e.preventDefault();
+      if (window.Module && Module._web_on_key) { Module._web_on_key(256, 1); Module._web_on_key(256, 0); }
+      ime.blur();
+      return;
+    }
+    if (e.key === "Backspace" && ime.value.length === 0 && !imeComposing) {
+      e.preventDefault();
+      imeEmitBack(1);
+      imeReset();
+      return;
+    }
+    if (e.key === "ArrowLeft" && window.Module && Module._web_on_key) {
+      e.preventDefault();
+      Module._web_on_key(263, 1);
+      Module._web_on_key(263, 0);
+    } else if (e.key === "ArrowRight" && window.Module && Module._web_on_key) {
+      e.preventDefault();
+      Module._web_on_key(262, 1);
+      Module._web_on_key(262, 0);
+    }
+  });
+  ime.addEventListener("blur", () => {
+    imeComposing = false;
+    imePrev = "";
+    try { window.scrollTo(0, 0); } catch (_) {}
+  });
+
+  // Unlock WebAudio on first user gesture (required by iOS Safari & Chrome autoplay policy)
+  const unlockAudio = () => {
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx && window.miniaudio_context && window.miniaudio_context.state === "suspended")
+        window.miniaudio_context.resume();
+      if (Ctx && !window.__unlockedAudio) window.__unlockedAudio = true;
+    } catch (_) {}
+  };
+  // Keep mobile screen awake during gameplay (Screen Wake Lock API)
+  let wakeLock = null;
+  const reqWakeLock = async () => {
+    try {
+      if (navigator.wakeLock && !wakeLock && document.visibilityState === "visible") {
+        wakeLock = await navigator.wakeLock.request("screen");
+        wakeLock.addEventListener("release", () => { wakeLock = null; });
+      }
+    } catch (_) {}
+  };
+  const reportFocus = () => {
+    if (window.Module && Module._web_on_focus) {
+      Module._web_on_focus((document.visibilityState === "visible" && document.hasFocus()) ? 1 : 0);
+    }
+  };
+  const reportVisible = (vis) => {
+    if (window.Module && Module._web_on_visible) {
+      Module._web_on_visible(vis ? 1 : 0);
+    }
+  };
+  document.addEventListener("visibilitychange", () => {
+    const vis = (document.visibilityState === "visible");
+    if (vis) reqWakeLock();
+    reportVisible(vis);
+    reportFocus();
+  });
+  window.addEventListener("pagehide", () => { reportVisible(false); });
+  window.addEventListener("pageshow", () => { reqWakeLock(); reportVisible(true); reportFocus(); });
+  window.addEventListener("focus", reportFocus);
+  window.addEventListener("blur", reportFocus);
+  window.addEventListener("pointerdown", () => { unlockAudio(); reqWakeLock(); }, { passive: true });
+  window.addEventListener("touchstart", () => { unlockAudio(); reqWakeLock(); }, { passive: true });
+  window.addEventListener("keydown", () => { unlockAudio(); reqWakeLock(); }, { passive: true });
+
+  let wasmPct = 0, akpPct = 0, fontsPct = 0, roomsPct = 0;
+  const upd = (label) => setProgress(wasmPct * 25 + akpPct * 20 + fontsPct * 15 + roomsPct * 35 + 5, label);
+
+  window.Module = {
+    canvas,
+    print: (s) => console.log(s),
+    printErr: (s) => console.warn(s),
+    onAbort: (s) => showErr(String(s)),
+    setStatus: (s) => { if (s) statusEl.textContent = s; },
+    instantiateWasm(imports, ok) {
+      fetchCachedBinary("client.wasm", VERS.wasm, (p, lbl) => { wasmPct = p; upd(lbl); },
+                        "Downloading engine...", "Engine loaded from cache")
+        .then((bytes) => WebAssembly.instantiate(bytes, imports))
+        .then((res) => ok(res.instance, res.module))
+        .catch((e) => showErr("WASM load error: " + e.message));
+      return {};
+    },
+  };
+
+  const fontsPromise = hasVer(VERS.fonts)
+    ? fetchCachedBinary("fonts.akp", VERS.fonts, (p, lbl) => { fontsPct = p; upd(lbl); },
+                        "Downloading fonts...", "Fonts loaded from cache")
+    : Promise.resolve(null);
+
+  const roomsPromise = hasVer(VERS.rooms)
+    ? fetchCachedBinary("rooms.akp", VERS.rooms, (p, lbl) => { roomsPct = p; upd(lbl); },
+                        "Downloading rooms...", "Rooms loaded from cache")
+    : Promise.resolve(null);
+
+  Promise.all([
+    fetchCachedBinary("assets.akp", VERS.assets, (p, lbl) => { akpPct = p; upd(lbl); },
+                      "Downloading assets...", "Assets loaded from cache"),
+    fontsPromise,
+    roomsPromise,
+  ])
+    .then(([akpBytes, fontsBytes, roomsBytes]) => {
+      window.__webClient.assetsData = akpBytes;
+      window.__webClient.fontsData = fontsBytes;
+      window.__webClient.roomsData = roomsBytes;
+      const sc = document.createElement("script");
+      sc.src = verUrl("client.js", VERS.js);
+      sc.onerror = () => showErr("Failed to load client.js");
+      document.body.appendChild(sc);
+    })
+    .catch((e) => showErr("Assets load error: " + e.message));
+})();
+</script>
+</body>
+</html>

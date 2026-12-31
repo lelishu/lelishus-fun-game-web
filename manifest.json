@@ -1,0 +1,34 @@
+{
+  "v": 2,
+  "abi": 1,
+  "files": {
+    "client.wasm": {
+      "ver": "f83b47222e83",
+      "size": 4796016
+    },
+    "client.js": {
+      "ver": "f8eed55c6322",
+      "size": 156840
+    },
+    "assets.akp": {
+      "ver": "9eb47b3002b8",
+      "size": 4774424
+    },
+    "fonts.akp": {
+      "ver": "a177ef20268c",
+      "size": 3766333
+    },
+    "rooms.akp": {
+      "ver": "fa6dbdf27456",
+      "size": 19575179
+    },
+    "core_win64.bin": {
+      "ver": "a25cae967b69",
+      "size": 2312143
+    },
+    "core_android_arm64.bin": {
+      "ver": "fc8d261a2602",
+      "size": 2156492
+    }
+  }
+}
