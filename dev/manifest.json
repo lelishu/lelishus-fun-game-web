@@ -1,0 +1,18 @@
+{
+  "v": 2,
+  "abi": 1,
+  "files": {
+    "assets.akp": {
+      "ver": "fe231a686e0c",
+      "size": 8537747
+    },
+    "core_win64.bin": {
+      "ver": "68b6f6075df5",
+      "size": 2268131
+    },
+    "core_android_arm64.bin": {
+      "ver": "b77bea1f8573",
+      "size": 2156754
+    }
+  }
+}
