@@ -3,20 +3,20 @@
   "abi": 1,
   "files": {
     "assets.akp": {
-      "ver": "0195be258b6a",
-      "size": 4775505
+      "ver": "65eee7883e6f",
+      "size": 4026746
     },
     "fonts.akp": {
       "ver": "a177ef20268c",
       "size": 3766333
     },
     "rooms.akp": {
-      "ver": "ffe9d98d992f",
-      "size": 18021012
+      "ver": "cb4e5eabb783",
+      "size": 16801097
     },
     "core_win64.bin": {
-      "ver": "498a58046fc4",
-      "size": 2333552
+      "ver": "676c27eb2ec6",
+      "size": 2342840
     },
     "core_android_arm64.bin": {
       "ver": "8080068403fe",
