@@ -3,8 +3,8 @@
   "abi": 1,
   "files": {
     "assets.akp": {
-      "ver": "133a0d8d7ad5",
-      "size": 5125294
+      "ver": "3de61f1e39b2",
+      "size": 5107354
     },
     "fonts.akp": {
       "ver": "a177ef20268c",
@@ -15,12 +15,12 @@
       "size": 16801097
     },
     "core_win64.bin": {
-      "ver": "c8008fc21481",
-      "size": 2362009
+      "ver": "dfe5bc8ca6f9",
+      "size": 2362086
     },
     "core_android_arm64.bin": {
-      "ver": "54d2e3e9c073",
-      "size": 2205363
+      "ver": "a17f14678802",
+      "size": 2203275
     }
   }
 }
