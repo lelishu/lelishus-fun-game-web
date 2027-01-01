@@ -3,16 +3,16 @@
   "abi": 1,
   "files": {
     "assets.akp": {
-      "ver": "abdf6ea6b689",
-      "size": 3837845
+      "ver": "0195be258b6a",
+      "size": 4775505
     },
     "fonts.akp": {
       "ver": "a177ef20268c",
       "size": 3766333
     },
     "rooms.akp": {
-      "ver": "df34beb35ec3",
-      "size": 10528345
+      "ver": "ffe9d98d992f",
+      "size": 18021012
     },
     "core_win64.bin": {
       "ver": "498a58046fc4",
