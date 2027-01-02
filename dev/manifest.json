@@ -3,24 +3,24 @@
   "abi": 1,
   "files": {
     "assets.akp": {
-      "ver": "4c87b9bed837",
-      "size": 5837841
+      "ver": "013aea00c829",
+      "size": 6129067
     },
     "fonts.akp": {
       "ver": "a177ef20268c",
       "size": 3766333
     },
     "rooms.akp": {
-      "ver": "cb4e5eabb783",
-      "size": 16801097
+      "ver": "1753d6d11f3e",
+      "size": 64853175
     },
     "core_win64.bin": {
-      "ver": "d7d33c9eb229",
-      "size": 2356087
+      "ver": "b80af21a2973",
+      "size": 3153657
     },
     "core_android_arm64.bin": {
-      "ver": "5caf5c48cb10",
-      "size": 2245151
+      "ver": "21f7f33e6bc8",
+      "size": 3046195
     }
   }
 }
